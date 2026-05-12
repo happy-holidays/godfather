@@ -1,0 +1,1332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, maximum-scale=1.0">
+<title>The Godfather — Horror Quiz</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { 
+    width: 100%; height: 100%; overflow: hidden; 
+    background: #000; touch-action: none;
+    font-family: 'Georgia', serif;
+    -webkit-user-select: none; user-select: none;
+  }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  #blocker {
+    position: fixed; inset: 0; z-index: 100;
+    background: #000;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    transition: opacity 0.8s;
+  }
+  #blocker.hidden { opacity: 0; pointer-events: none; }
+  #blocker h1 {
+    font-family: 'Cinzel', Georgia, serif;
+    font-size: clamp(28px, 6vw, 56px);
+    color: #8b0000;
+    text-shadow: 0 0 30px rgba(139,0,0,0.6), 0 0 60px rgba(139,0,0,0.3);
+    letter-spacing: 6px; text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+  #blocker p {
+    color: #666; font-size: clamp(12px, 3vw, 18px);
+    max-width: 400px; text-align: center; line-height: 1.6;
+    margin-bottom: 30px; padding: 0 20px;
+  }
+  #startBtn {
+    background: #8b0000; color: #ddd; border: 1px solid #a00;
+    padding: 14px 48px; font-size: 18px; font-family: 'Cinzel', Georgia, serif;
+    letter-spacing: 4px; text-transform: uppercase; cursor: pointer;
+    transition: all 0.3s;
+  }
+  #startBtn:hover { background: #a00; color: #fff; }
+
+  /* Joystick */
+  #joystick-zone {
+    position: fixed; bottom: 30px; left: 24px; z-index: 50;
+    width: 130px; height: 130px;
+    touch-action: none;
+  }
+  #joystick-base {
+    width: 130px; height: 130px; border-radius: 50%;
+    background: rgba(255,255,255,0.05);
+    border: 2px solid rgba(255,255,255,0.1);
+    position: relative;
+  }
+  #joystick-knob {
+    width: 52px; height: 52px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(139,0,0,0.6), rgba(139,0,0,0.25));
+    border: 2px solid rgba(200,0,0,0.35);
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+  }
+
+  /* HUD */
+  #hud {
+    position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
+    z-index: 50; color: #8b0000;
+    font-family: 'Cinzel', Georgia, serif;
+    font-size: clamp(11px, 2.5vw, 16px);
+    text-shadow: 0 0 10px rgba(139,0,0,0.5);
+    letter-spacing: 3px; text-transform: uppercase;
+    text-align: center; pointer-events: none;
+    opacity: 0; transition: opacity 1s;
+  }
+  #hud.show { opacity: 1; }
+
+  #score-display {
+    position: fixed; top: 16px; right: 16px; z-index: 50;
+    color: #8b0000; font-family: 'Cinzel', Georgia, serif;
+    font-size: 14px; letter-spacing: 2px;
+    text-shadow: 0 0 10px rgba(139,0,0,0.4);
+    pointer-events: none;
+  }
+
+  /* Question popup */
+  #question-modal {
+    position: fixed; inset: 0; z-index: 80;
+    background: rgba(0,0,0,0.92);
+    display: none; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 20px;
+  }
+  #question-modal.active { display: flex; }
+  .q-card {
+    background: linear-gradient(145deg, #1a0a0a, #0d0505);
+    border: 1px solid #3a0000;
+    border-radius: 4px; padding: clamp(20px, 4vw, 36px);
+    max-width: 500px; width: 100%;
+    box-shadow: 0 0 60px rgba(139,0,0,0.15), inset 0 0 30px rgba(0,0,0,0.5);
+  }
+  .q-num {
+    color: #8b0000; font-family: 'Cinzel', Georgia, serif;
+    font-size: 11px; letter-spacing: 4px; text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+  .q-text {
+    color: #c4a882; font-family: Georgia, serif;
+    font-size: clamp(14px, 3vw, 18px); line-height: 1.6;
+    margin-bottom: 24px;
+    border-bottom: 1px solid #2a1010;
+    padding-bottom: 16px;
+    white-space: pre-line;
+  }
+  .q-options { list-style: none; }
+  .q-options li {
+    color: #888; padding: 12px 16px; margin-bottom: 8px;
+    border: 1px solid #1a0a0a; border-radius: 3px;
+    cursor: pointer; transition: all 0.25s;
+    font-size: clamp(13px, 2.8vw, 16px);
+  }
+  .q-options li:active {
+    color: #c4a882; border-color: #3a1515; background: rgba(139,0,0,0.08);
+  }
+  .q-options li.correct {
+    color: #5c5 !important; border-color: #4a2 !important; background: rgba(40,120,20,0.15) !important;
+    cursor: default;
+  }
+  .q-options li.wrong {
+    color: #e55 !important; border-color: #a33 !important; background: rgba(160,30,30,0.15) !important;
+    cursor: default;
+  }
+  .q-options li.reveal-correct {
+    color: #5c5 !important; border-color: #4a2 !important; background: rgba(40,120,20,0.08) !important;
+    cursor: default;
+  }
+  .q-result {
+    margin-top: 16px; padding: 12px;
+    font-family: 'Cinzel', Georgia, serif;
+    font-size: 14px; letter-spacing: 2px;
+    text-align: center; display: none;
+  }
+  .q-close {
+    display: none; margin: 16px auto 0; background: #8b0000; color: #ddd;
+    border: none; padding: 12px 36px; font-family: 'Cinzel', Georgia, serif;
+    letter-spacing: 3px; cursor: pointer; font-size: 14px;
+  }
+
+  #crosshair {
+    position: fixed; top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: 4px; height: 4px; border-radius: 50%;
+    background: rgba(139,0,0,0.5);
+    box-shadow: 0 0 6px rgba(139,0,0,0.3);
+    z-index: 45; pointer-events: none;
+  }
+
+  #vignette {
+    position: fixed; inset: 0; z-index: 30;
+    pointer-events: none;
+    background: radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,0.7) 100%);
+  }
+
+  #interact-prompt {
+    position: fixed; bottom: 45%; left: 50%;
+    transform: translateX(-50%);
+    z-index: 50; color: #8b0000;
+    font-family: 'Cinzel', Georgia, serif;
+    font-size: 14px; letter-spacing: 3px;
+    text-shadow: 0 0 15px rgba(139,0,0,0.5);
+    opacity: 0; transition: opacity 0.4s;
+    pointer-events: none; text-align: center;
+    text-transform: uppercase;
+  }
+  #interact-prompt.show { opacity: 1; }
+
+  /* Jumpscare */
+  #jumpscare {
+    position: fixed; inset: 0; z-index: 200;
+    background: #000;
+    display: none; align-items: center; justify-content: center;
+    flex-direction: column;
+  }
+  #jumpscare.active { display: flex; }
+  #jumpscare canvas { width: 100%; height: 100%; object-fit: contain; }
+  #jumpscare.flash { animation: scareFlash 0.15s infinite; }
+  @keyframes scareFlash {
+    0% { background: #000; }
+    25% { background: #300; }
+    50% { background: #600; }
+    75% { background: #200; }
+    100% { background: #000; }
+  }
+
+  @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&display=swap');
+</style>
+</head>
+<body>
+
+<div id="blocker">
+  <h1>The Godfather</h1>
+  <p>Walk through the Corleone mansion. Find each room. Answer the questions on the walls. Use your flashlight wisely.</p>
+  <button id="startBtn">Enter</button>
+</div>
+
+<div id="vignette"></div>
+<div id="crosshair"></div>
+<div id="hud"></div>
+<div id="score-display"></div>
+<div id="interact-prompt">Tap to Read</div>
+<div id="jumpscare"></div>
+
+<div id="joystick-zone">
+  <div id="joystick-base">
+    <div id="joystick-knob"></div>
+  </div>
+</div>
+
+<div id="question-modal">
+  <div class="q-card">
+    <div class="q-num"></div>
+    <div class="q-text"></div>
+    <ul class="q-options"></ul>
+    <div class="q-result"></div>
+    <button class="q-close">Continue</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ============================================================
+// DATA
+// ============================================================
+const QUESTIONS = [
+  { q: '"That\'s my family Kay, that\'s not me."\nThe speaker is:', options: ['Michael','Sonny','Tom Hagen','Don Corleone','Rocco'], answer: 0 },
+  { q: '"You killed my husband! You waited until our father died so nobody could stop you and you killed him!"\nThe speaker is:', options: ['Carmela','Connie','Sandra','Kay','Apollonia'], answer: 1 },
+  { q: 'Michael\'s first wife...', options: ['is blown up by a bomb','is mentioned in passing','double-crossed him with Luca Brasi','insulted Don Corleone','cheats on him'], answer: 0 },
+  { q: '"My father is no different than any powerful man, any man with power, like a president or senator."\nThe speaker is talking to:', options: ['Tom Hagen','Connie','Rocco','Kay','Barzini'], answer: 3 },
+  { q: 'Jack Woltz discovers...', options: ['Johnny Fontaine has broken his contract','the gun in the bathroom','Connie\'s been beaten','Luca Brasi sleeps with the fishes','a horse\'s head in his bed'], answer: 4 }
+];
+
+// ============================================================
+// SCENE
+// ============================================================
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x000000);
+scene.fog = new THREE.FogExp2(0x000000, 0.028);
+
+const camera = new THREE.PerspectiveCamera(70, innerWidth/innerHeight, 0.1, 100);
+camera.position.set(0, 1.6, -2);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.85;
+renderer.outputEncoding = THREE.sRGBEncoding;
+document.body.appendChild(renderer.domElement);
+
+// ============================================================
+// TEXTURES
+// ============================================================
+function noiseTex(w,h) {
+  const c=document.createElement('canvas'); c.width=w; c.height=h;
+  const x=c.getContext('2d'), d=x.createImageData(w,h);
+  for(let i=0;i<d.data.length;i+=4){ const v=Math.random()*25+8; d.data[i]=v; d.data[i+1]=v*0.9; d.data[i+2]=v*0.8; d.data[i+3]=255; }
+  x.putImageData(d,0,0);
+  const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(3,3); return t;
+}
+function woodTex(w,h) {
+  const c=document.createElement('canvas'); c.width=w; c.height=h;
+  const x=c.getContext('2d');
+  x.fillStyle='#14100a'; x.fillRect(0,0,w,h);
+  for(let y=0;y<h;y+=2){ x.fillStyle=`rgba(${18+Math.random()*12},${10+Math.random()*8},${4+Math.random()*5},0.5)`; x.fillRect(0,y,w,2); }
+  for(let i=0;i<100;i++){ x.fillStyle=`rgba(0,0,0,${Math.random()*0.2})`; x.fillRect(Math.random()*w,Math.random()*h,3,3); }
+  const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(4,4); return t;
+}
+
+const wallMat = new THREE.MeshStandardMaterial({map:noiseTex(256,256), roughness:0.95, color:0x181210});
+const floorMat = new THREE.MeshStandardMaterial({map:woodTex(512,512), roughness:0.9, color:0x100c06});
+const ceilMat = new THREE.MeshStandardMaterial({map:noiseTex(256,256), roughness:0.95, color:0x0a0808});
+const frameMat = new THREE.MeshStandardMaterial({color:0x2a1a0a, roughness:0.7, metalness:0.15});
+
+// ============================================================
+// BUILDING SYSTEM
+// ============================================================
+const colls = []; // {x1,z1,x2,z2} - min/max of wall AABB
+const WALL_H = 3.2;
+const PR = 0.28; // player radius
+
+function wall(cx, cz, wx, wz) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(wx, WALL_H, wz), wallMat);
+  m.position.set(cx, WALL_H/2, cz);
+  m.castShadow = true; m.receiveShadow = true;
+  scene.add(m);
+  colls.push({ x1: cx-wx/2, x2: cx+wx/2, z1: cz-wz/2, z2: cz+wz/2 });
+}
+
+function floorCeil(cx, cz, w, d) {
+  const f = new THREE.Mesh(new THREE.PlaneGeometry(w,d), floorMat);
+  f.rotation.x=-Math.PI/2; f.position.set(cx,0,cz); f.receiveShadow=true; scene.add(f);
+  const c = new THREE.Mesh(new THREE.PlaneGeometry(w,d), ceilMat);
+  c.rotation.x=Math.PI/2; c.position.set(cx,WALL_H,cz); c.receiveShadow=true; scene.add(c);
+}
+
+function isBlocked(px, pz) {
+  for (const c of colls) {
+    if (px + PR > c.x1 && px - PR < c.x2 && pz + PR > c.z1 && pz - PR < c.z2) return true;
+  }
+  return false;
+}
+
+// ============================================================
+// LAYOUT
+// ============================================================
+const T = 0.15;
+const HW = 3;
+const RW = 5, RD = 5;
+
+// Hallway floor/ceil
+for (let z = 0; z > -34; z -= 6) floorCeil(0, z-3, HW, 6);
+
+// Back wall (z=0.08, player starts at z=-2 so this is behind)
+wall(0, 0.08, HW+T*2, T);
+
+// LEFT HALLWAY WALL with gaps at z=-4.5 (R1) and z=-15.5 (R3)
+// door openings are 2 units wide
+wall(-HW/2-T/2, -1.25, T, 2.5);         // z: 0 to -2.5
+wall(-HW/2-T/2, -6.75, T, 2.5);         // z: -5.5 to -8
+wall(-HW/2-T/2, -11, T, 4);             // z: -9 to -13
+wall(-HW/2-T/2, -14, T, 1);             // z: -13.5 to -14.5
+wall(-HW/2-T/2, -18.5, T, 4);           // z: -16.5 to -20.5
+wall(-HW/2-T/2, -25, T, 9);             // z: -20.5 to -29.5
+wall(-HW/2-T/2, -31.5, T, 4);           // z: -29.5 to -33.5
+
+// RIGHT HALLWAY WALL with gaps at z=-10 (R2) and z=-22.5 (R4)
+wall(HW/2+T/2, -4, T, 8);               // z: 0 to -8
+wall(HW/2+T/2, -9, T, 1);               // z: -8.5 to -9.5 (narrow before R2 gap, gap is -9 to -11)
+// gap -9 to -11
+wall(HW/2+T/2, -15, T, 8);              // z: -11 to -19
+wall(HW/2+T/2, -20.75, T, 2.5);         // z: -19.5 to -22
+// gap -21.5 to -23.5
+wall(HW/2+T/2, -26.5, T, 6);            // z: -23.5 to -29.5
+wall(HW/2+T/2, -31.5, T, 4);            // z: -29.5 to -33.5
+
+// End wall with gap for R5
+wall(-1.2, -33.5, 0.9, T);
+wall(1.2, -33.5, 0.9, T);
+
+// ROOM 1 (left, centered at z=-4.5)
+const r1x = -HW/2 - RW/2, r1z = -4.5;
+wall(r1x, r1z-RD/2-T/2, RW, T);
+wall(r1x, r1z+RD/2+T/2, RW, T);
+wall(r1x-RW/2-T/2, r1z, T, RD+T);
+floorCeil(r1x, r1z, RW, RD);
+
+// ROOM 2 (right, centered at z=-10)
+const r2x = HW/2 + RW/2, r2z = -10;
+wall(r2x, r2z-RD/2-T/2, RW, T);
+wall(r2x, r2z+RD/2+T/2, RW, T);
+wall(r2x+RW/2+T/2, r2z, T, RD+T);
+floorCeil(r2x, r2z, RW, RD);
+
+// ROOM 3 (left, centered at z=-15.5)
+const r3x = -HW/2 - RW/2, r3z = -15.5;
+wall(r3x, r3z-RD/2-T/2, RW, T);
+wall(r3x, r3z+RD/2+T/2, RW, T);
+wall(r3x-RW/2-T/2, r3z, T, RD+T);
+floorCeil(r3x, r3z, RW, RD);
+
+// ROOM 4 (right, centered at z=-22.5)
+const r4x = HW/2 + RW/2, r4z = -22.5;
+wall(r4x, r4z-RD/2-T/2, RW, T);
+wall(r4x, r4z+RD/2+T/2, RW, T);
+wall(r4x+RW/2+T/2, r4z, T, RD+T);
+floorCeil(r4x, r4z, RW, RD);
+
+// ROOM 5 (end, centered at z=-37)
+const r5x = 0, r5z = -37;
+const R5W = 6, R5D = 6;
+wall(r5x, r5z-R5D/2-T/2, R5W, T);
+wall(r5x-R5W/2-T/2, r5z, T, R5D+T);
+wall(r5x+R5W/2+T/2, r5z, T, R5D+T);
+wall(r5x-2.2, r5z+R5D/2+T/2, 1.6, T);
+wall(r5x+2.2, r5z+R5D/2+T/2, 1.6, T);
+floorCeil(r5x, r5z, R5W, R5D);
+
+// ============================================================
+// QUESTION PLAQUES
+// ============================================================
+const qSpots = [];
+
+function wrapText(ctx, text, maxW) {
+  const lines = [];
+  text.split('\n').forEach(para => {
+    const words = para.split(/\s+/);
+    let line = '';
+    words.forEach(w => {
+      const t = line + w + ' ';
+      if (ctx.measureText(t).width > maxW && line) { lines.push(line.trim()); line = w + ' '; }
+      else line = t;
+    });
+    if (line.trim()) lines.push(line.trim());
+  });
+  return lines;
+}
+
+function plaque(q, idx, x, y, z, rotY) {
+  const cv = document.createElement('canvas');
+  cv.width = 512; cv.height = 640;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#1c1008'; ctx.fillRect(0,0,512,640);
+  ctx.strokeStyle = '#3a2010'; ctx.lineWidth = 4; ctx.strokeRect(10,10,492,620);
+  ctx.strokeStyle = '#8b0000'; ctx.lineWidth = 1; ctx.strokeRect(18,18,476,604);
+
+  ctx.fillStyle = '#8b0000'; ctx.font = 'bold 18px Georgia'; ctx.textAlign = 'center';
+  ctx.fillText(`— QUESTION ${idx+1} —`, 256, 52);
+
+  ctx.fillStyle = '#c4a882'; ctx.font = '20px Georgia'; ctx.textAlign = 'left';
+  let ty = 90;
+  wrapText(ctx, q.q, 430).forEach(l => { ctx.fillText(l, 36, ty); ty += 28; });
+
+  ty += 8;
+  ctx.strokeStyle = '#3a2010'; ctx.beginPath(); ctx.moveTo(36,ty); ctx.lineTo(476,ty); ctx.stroke();
+  ty += 22;
+
+  q.options.forEach((opt, i) => {
+    if (i === q.answer) {
+      ctx.fillStyle = '#1a3a10'; ctx.fillRect(28, ty-17, 456, 30);
+      ctx.fillStyle = '#6abd3a'; ctx.font = 'bold 18px Georgia';
+    } else {
+      ctx.fillStyle = '#665544'; ctx.font = '17px Georgia';
+    }
+    ctx.textAlign = 'left';
+    ctx.fillText(`${String.fromCharCode(65+i)}.  ${opt}`, 42, ty);
+    if (i === q.answer) {
+      ctx.textAlign = 'right'; ctx.fillStyle = '#6abd3a'; ctx.font = 'bold 13px Georgia';
+      ctx.fillText('✓ CORRECT', 478, ty); ctx.textAlign = 'left';
+    }
+    ty += 40;
+  });
+
+  ctx.fillStyle = '#4a3020'; ctx.font = 'italic 12px Georgia'; ctx.textAlign = 'center';
+  ctx.fillText('The Corleone Family Archives', 256, 618);
+
+  const tex = new THREE.CanvasTexture(cv); tex.minFilter = THREE.LinearFilter;
+  const pm = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.6, 2.0),
+    new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8, emissive: 0x332210, emissiveIntensity: 0.2 })
+  );
+  pm.position.set(x,y,z); pm.rotation.y = rotY; pm.receiveShadow = true; scene.add(pm);
+
+  const fr = new THREE.Mesh(new THREE.BoxGeometry(1.72, 2.12, 0.05), frameMat);
+  fr.position.copy(pm.position);
+  fr.rotation.y = rotY;
+  const o = new THREE.Vector3(0,0,-0.03).applyAxisAngle(new THREE.Vector3(0,1,0), rotY);
+  fr.position.add(o); fr.castShadow = true; scene.add(fr);
+
+  const gl = new THREE.PointLight(0xaa4422, 0.5, 6, 1.5);
+  const go = new THREE.Vector3(0, -1.0, 0.7).applyAxisAngle(new THREE.Vector3(0,1,0), rotY);
+  gl.position.set(x+go.x, y+go.y, z+go.z); scene.add(gl);
+
+  qSpots.push({ pos: new THREE.Vector3(x,y,z), idx, answered: false });
+}
+
+plaque(QUESTIONS[0], 0, r1x-RW/2+0.1, 1.7, r1z,  Math.PI/2);
+plaque(QUESTIONS[1], 1, r2x+RW/2-0.1, 1.7, r2z, -Math.PI/2);
+plaque(QUESTIONS[2], 2, r3x-RW/2+0.1, 1.7, r3z,  Math.PI/2);
+plaque(QUESTIONS[3], 3, r4x+RW/2-0.1, 1.7, r4z, -Math.PI/2);
+plaque(QUESTIONS[4], 4, r5x, 1.7, r5z-R5D/2+0.1, 0);
+
+// ============================================================
+// HORROR DECOR
+// ============================================================
+function blood(x, z, sz) {
+  const c = document.createElement('canvas'); c.width=128; c.height=128;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(64,64,0,64,64,60);
+  g.addColorStop(0,'rgba(70,0,0,0.5)'); g.addColorStop(0.6,'rgba(50,0,0,0.2)'); g.addColorStop(1,'rgba(30,0,0,0)');
+  ctx.fillStyle=g; ctx.beginPath(); ctx.ellipse(64,64,58,48,Math.random()*Math.PI,0,Math.PI*2); ctx.fill();
+  for(let i=0;i<8;i++){ctx.fillStyle=`rgba(${40+Math.random()*25},0,0,${0.15+Math.random()*0.2})`;ctx.beginPath();ctx.arc(64+(Math.random()-0.5)*90,64+(Math.random()-0.5)*70,Math.random()*8+2,0,Math.PI*2);ctx.fill();}
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(sz,sz),new THREE.MeshStandardMaterial({map:new THREE.CanvasTexture(c),transparent:true,roughness:0.95,depthWrite:false}));
+  m.rotation.x=-Math.PI/2; m.position.set(x,0.01,z); scene.add(m);
+}
+blood(0.4,-4,1.2); blood(-0.3,-13,0.9); blood(r2x,r2z+1,1.8); blood(0.2,-27,1.5); blood(r5x+1,r5z,2.2);
+
+// ---- BELLA CRAMER blood writing on the floor ----
+(function() {
+  const cv = document.createElement('canvas');
+  cv.width = 1024; cv.height = 256;
+  const ctx = cv.getContext('2d');
+  // Dripping blood text
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, 1024, 256);
+  
+  // Main text
+  ctx.font = 'bold 90px Georgia';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  
+  // Blood puddle under text
+  const bg = ctx.createRadialGradient(512, 128, 20, 512, 128, 450);
+  bg.addColorStop(0, 'rgba(80, 0, 0, 0.35)');
+  bg.addColorStop(0.6, 'rgba(50, 0, 0, 0.15)');
+  bg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 1024, 256);
+  
+  // Drip streaks
+  for (let i = 0; i < 30; i++) {
+    const dx = 100 + Math.random() * 824;
+    const dy = 100 + Math.random() * 60;
+    const dh = 40 + Math.random() * 100;
+    const dg = ctx.createLinearGradient(dx, dy, dx, dy + dh);
+    dg.addColorStop(0, `rgba(${100 + Math.random()*40}, 0, 0, 0.5)`);
+    dg.addColorStop(1, 'rgba(40, 0, 0, 0)');
+    ctx.fillStyle = dg;
+    ctx.fillRect(dx - 1.5, dy, 3, dh);
+  }
+  
+  // Letter-by-letter with slight wobble for handwritten feel
+  const text = 'BELLA CRAMER';
+  let xPos = 140;
+  ctx.fillStyle = '#6a0000';
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    ctx.save();
+    ctx.translate(xPos, 120 + (Math.random() - 0.5) * 12);
+    ctx.rotate((Math.random() - 0.5) * 0.08);
+    // Blood shadow
+    ctx.fillStyle = `rgba(${30 + Math.random()*20}, 0, 0, 0.8)`;
+    ctx.fillText(ch, 3, 3);
+    // Main fill
+    ctx.fillStyle = `rgb(${110 + Math.random()*30}, ${Math.random()*8}, ${Math.random()*5})`;
+    ctx.fillText(ch, 0, 0);
+    ctx.restore();
+    xPos += ctx.measureText(ch).width + (Math.random() - 0.5) * 6;
+  }
+  
+  // Smudges
+  for (let i = 0; i < 15; i++) {
+    ctx.fillStyle = `rgba(${50 + Math.random()*30}, 0, 0, ${0.1 + Math.random()*0.15})`;
+    ctx.beginPath();
+    ctx.ellipse(200 + Math.random()*624, 90 + Math.random()*80, Math.random()*30+5, Math.random()*15+3, Math.random()*Math.PI, 0, Math.PI*2);
+    ctx.fill();
+  }
+  
+  const tex = new THREE.CanvasTexture(cv);
+  tex.minFilter = THREE.LinearFilter;
+  const mesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(4, 1),
+    new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.92, depthWrite: false, emissive: 0x220000, emissiveIntensity: 0.1 })
+  );
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.set(0, 0.015, -18);
+  scene.add(mesh);
+  
+  // Blood pool around text
+  blood(0, -18, 3.5);
+  blood(1.2, -17.5, 1.5);
+  blood(-0.8, -18.5, 1.2);
+  
+  // ---- KNIFE next to the text ----
+  const knifeGroup = new THREE.Group();
+  
+  // Blade
+  const bladeShape = new THREE.Shape();
+  bladeShape.moveTo(0, 0);
+  bladeShape.lineTo(0.6, 0.04);
+  bladeShape.lineTo(0.65, 0.02);
+  bladeShape.lineTo(0.65, -0.02);
+  bladeShape.lineTo(0.6, -0.04);
+  bladeShape.lineTo(0, -0.015);
+  bladeShape.closePath();
+  const bladeGeo = new THREE.ExtrudeGeometry(bladeShape, { depth: 0.008, bevelEnabled: false });
+  const bladeMat = new THREE.MeshStandardMaterial({ color: 0x888899, metalness: 0.9, roughness: 0.15 });
+  const blade = new THREE.Mesh(bladeGeo, bladeMat);
+  knifeGroup.add(blade);
+  
+  // Handle
+  const handleGeo = new THREE.BoxGeometry(0.22, 0.05, 0.025);
+  const handleMat = new THREE.MeshStandardMaterial({ color: 0x1a0f08, roughness: 0.85, metalness: 0.05 });
+  const handle = new THREE.Mesh(handleGeo, handleMat);
+  handle.position.set(-0.11, 0, 0.004);
+  knifeGroup.add(handle);
+  
+  // Guard
+  const guardGeo = new THREE.BoxGeometry(0.02, 0.07, 0.02);
+  const guardMat = new THREE.MeshStandardMaterial({ color: 0x666666, metalness: 0.8, roughness: 0.2 });
+  const guard = new THREE.Mesh(guardGeo, guardMat);
+  guard.position.set(0, 0, 0.004);
+  knifeGroup.add(guard);
+  
+  // Blood on blade
+  const bloodOnBlade = document.createElement('canvas');
+  bloodOnBlade.width = 128; bloodOnBlade.height = 32;
+  const bctx = bloodOnBlade.getContext('2d');
+  for (let i = 0; i < 20; i++) {
+    bctx.fillStyle = `rgba(${80+Math.random()*40}, 0, 0, ${0.3+Math.random()*0.4})`;
+    bctx.beginPath();
+    bctx.ellipse(Math.random()*128, Math.random()*32, Math.random()*15+3, Math.random()*5+1, 0, 0, Math.PI*2);
+    bctx.fill();
+  }
+  const bloodBladeTex = new THREE.CanvasTexture(bloodOnBlade);
+  const bloodOverlay = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.5, 0.06),
+    new THREE.MeshStandardMaterial({ map: bloodBladeTex, transparent: true, depthWrite: false })
+  );
+  bloodOverlay.position.set(0.35, 0.001, 0.015);
+  knifeGroup.add(bloodOverlay);
+  
+  knifeGroup.rotation.x = -Math.PI / 2;
+  knifeGroup.rotation.z = 0.3;
+  knifeGroup.position.set(1.8, 0.02, -17.2);
+  knifeGroup.castShadow = true;
+  scene.add(knifeGroup);
+  
+  // Small blood pool under knife
+  blood(1.8, -17.2, 0.5);
+})();
+
+function prop(x,z,w,h,d,col) {
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color:col,roughness:0.9}));
+  m.position.set(x,h/2,z); m.castShadow=true; m.receiveShadow=true; scene.add(m);
+  colls.push({x1:x-w/2,x2:x+w/2,z1:z-d/2,z2:z+d/2});
+}
+prop(r1x+1.2, r1z+1.5, 0.5,0.7,0.5, 0x0d0806);
+prop(r2x-1.0, r2z-1.5, 0.5,0.7,0.5, 0x0d0806);
+prop(r3x+0.5, r3z+0.8, 1.0,0.75,0.6, 0x100a05);
+prop(r4x-0.6, r4z+0.5, 0.7,1.0,0.4, 0x0e0905);
+prop(r5x-1.8, r5z+1, 0.6,0.55,0.6, 0x0d0806);
+
+// ============================================================
+// LIGHTING
+// ============================================================
+const flash = new THREE.SpotLight(0xfff0dd, 3.5, 30, Math.PI/3.8, 0.35, 1.0);
+flash.castShadow = true;
+flash.shadow.mapSize.set(1024,1024);
+flash.shadow.camera.near = 0.1;
+flash.shadow.camera.far = 30;
+flash.shadow.bias = -0.002;
+camera.add(flash);
+camera.add(flash.target);
+flash.position.set(0.15,-0.1,-0.15);
+flash.target.position.set(0,0,-6);
+scene.add(camera);
+
+scene.add(new THREE.AmbientLight(0x0c0808, 0.12));
+
+// Player fill light — subtle point light so nearby walls aren't pure black
+const fillLight = new THREE.PointLight(0xffe8cc, 0.4, 8, 2);
+fillLight.position.set(0, 0, -0.3);
+camera.add(fillLight);
+
+const hLights = [];
+[[0,2.9,-6,0x8b0000,0.18],[0,2.9,-16,0x660000,0.14],[0,2.9,-26,0x8b0000,0.12]].forEach(([x,y,z,c,i])=>{
+  const l=new THREE.PointLight(c,i,8,2); l.position.set(x,y,z); scene.add(l);
+  hLights.push({l,base:i,ph:Math.random()*100});
+});
+
+// Dust
+const DN=250, dGeo=new THREE.BufferGeometry(), dA=new Float32Array(DN*3);
+for(let i=0;i<DN;i++){dA[i*3]=(Math.random()-0.5)*18;dA[i*3+1]=Math.random()*WALL_H;dA[i*3+2]=-Math.random()*42;}
+dGeo.setAttribute('position',new THREE.BufferAttribute(dA,3));
+scene.add(new THREE.Points(dGeo,new THREE.PointsMaterial({color:0x554433,size:0.018,transparent:true,opacity:0.35})));
+
+// ============================================================
+// PLAYER
+// ============================================================
+let yaw = Math.PI, pitch = 0;
+const SPD = 3.8;
+let mf = 0, ms = 0;
+let started = false, locked = false, modal = false, score = 0;
+
+document.getElementById('startBtn').addEventListener('click', () => {
+  started = true;
+  document.getElementById('blocker').classList.add('hidden');
+  if (!isMob()) renderer.domElement.requestPointerLock();
+  updScore();
+  showHud('Find the rooms... read the walls...');
+  playAmb();
+  preloadScream();
+});
+
+function isMob() { return 'ontouchstart' in window; }
+
+// ============================================================
+// DESKTOP
+// ============================================================
+document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === renderer.domElement; });
+document.addEventListener('mousemove', e => {
+  if (!locked || !started) return;
+  yaw -= e.movementX * 0.003;
+  pitch -= e.movementY * 0.003;
+  pitch = Math.max(-1.2, Math.min(1.2, pitch));
+});
+const keys = {};
+document.addEventListener('keydown', e => { keys[e.code]=true; if(e.code==='KeyE'||e.code==='Space') interact(); });
+document.addEventListener('keyup', e => { keys[e.code]=false; });
+renderer.domElement.addEventListener('click', () => {
+  if (!started) return;
+  if (!isMob() && !locked) renderer.domElement.requestPointerLock();
+  interact();
+});
+
+// ============================================================
+// MOBILE JOYSTICK
+// ============================================================
+const jZone=document.getElementById('joystick-zone');
+const jKnob=document.getElementById('joystick-knob');
+const jBase=document.getElementById('joystick-base');
+let jId=null, jCx=0, jCy=0;
+const JM=44;
+
+jZone.addEventListener('touchstart',e=>{
+  e.preventDefault(); e.stopPropagation();
+  const t=e.changedTouches[0]; jId=t.identifier;
+  const r=jBase.getBoundingClientRect();
+  jCx=r.left+r.width/2; jCy=r.top+r.height/2;
+  jCalc(t.clientX,t.clientY);
+},{passive:false});
+
+jZone.addEventListener('touchmove',e=>{
+  e.preventDefault(); e.stopPropagation();
+  for(const t of e.changedTouches) if(t.identifier===jId) jCalc(t.clientX,t.clientY);
+},{passive:false});
+
+function jReset(e){
+  for(const t of e.changedTouches) if(t.identifier===jId){
+    jId=null; mf=0; ms=0;
+    jKnob.style.transform='translate(-50%,-50%)';
+  }
+}
+jZone.addEventListener('touchend',jReset);
+jZone.addEventListener('touchcancel',jReset);
+
+function jCalc(tx,ty){
+  let dx=tx-jCx, dy=ty-jCy;
+  const d=Math.sqrt(dx*dx+dy*dy);
+  if(d>JM){dx=dx/d*JM;dy=dy/d*JM;}
+  jKnob.style.transform=`translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+  mf = -dy/JM;   // up = forward
+  ms = dx/JM;    // right = strafe right
+}
+
+// ============================================================
+// MOBILE LOOK (touch anywhere except joystick)
+// ============================================================
+let lkId=null, lkX=0, lkY=0, lkMoved=false;
+
+document.addEventListener('touchstart', e => {
+  if (!started || modal) return;
+  for (const t of e.changedTouches) {
+    if (t.identifier === jId) continue;
+    // Skip joystick area
+    if (t.clientX < 170 && t.clientY > innerHeight - 170) continue;
+    lkId = t.identifier;
+    lkX = t.clientX; lkY = t.clientY;
+    lkMoved = false;
+  }
+}, {passive: true});
+
+document.addEventListener('touchmove', e => {
+  if (!started) return;
+  for (const t of e.changedTouches) {
+    if (t.identifier === lkId) {
+      const dx = t.clientX - lkX, dy = t.clientY - lkY;
+      yaw -= dx * 0.005;
+      pitch -= dy * 0.005;
+      pitch = Math.max(-1.2, Math.min(1.2, pitch));
+      lkX = t.clientX; lkY = t.clientY;
+      if (Math.abs(dx) > 3 || Math.abs(dy) > 3) lkMoved = true;
+    }
+  }
+}, {passive: true});
+
+document.addEventListener('touchend', e => {
+  for (const t of e.changedTouches) {
+    if (t.identifier === lkId) {
+      lkId = null;
+      if (!lkMoved) interact(); // tap = interact
+    }
+  }
+});
+
+// ============================================================
+// INTERACTION
+// ============================================================
+function interact() {
+  if (modal) return;
+  for (const s of qSpots) {
+    if (s.answered) continue;
+    if (camera.position.distanceTo(s.pos) < 4) { openQ(s.idx); return; }
+  }
+}
+
+function openQ(idx) {
+  modal = true;
+  const q = QUESTIONS[idx];
+  const m = document.getElementById('question-modal');
+  m.classList.add('active');
+  m.querySelector('.q-num').textContent = `Question ${idx+1} of 5`;
+  m.querySelector('.q-text').textContent = q.q;
+  const ol = m.querySelector('.q-options');
+  ol.innerHTML = '';
+  const res = m.querySelector('.q-result');
+  const cls = m.querySelector('.q-close');
+  res.style.display = 'none'; cls.style.display = 'none';
+
+  q.options.forEach((opt, i) => {
+    const li = document.createElement('li');
+    li.textContent = `${String.fromCharCode(65+i)}. ${opt}`;
+    li.addEventListener('click', () => answer(idx, i, ol, res, cls));
+    ol.appendChild(li);
+  });
+}
+
+function answer(qi, ci, ol, res, cls) {
+  const q = QUESTIONS[qi];
+  ol.querySelectorAll('li').forEach((li,i) => {
+    li.style.pointerEvents = 'none';
+    if (i===q.answer) li.classList.add(i===ci?'correct':'reveal-correct');
+    else if (i===ci) li.classList.add('wrong');
+  });
+  const ok = ci === q.answer;
+  res.style.display = 'block';
+  res.textContent = ok ? '✓ CORRECT' : `✗ Answer: ${q.options[q.answer]}`;
+  res.style.color = ok ? '#5c5' : '#e55';
+  if (ok) score++;
+  cls.style.display = 'block';
+  cls.onclick = () => {
+    document.getElementById('question-modal').classList.remove('active');
+    modal = false;
+    qSpots[qi].answered = true;
+    updScore();
+    if (qSpots.every(s=>s.answered)) setTimeout(fin,1000);
+  };
+}
+
+function updScore() {
+  const n = qSpots.filter(s=>s.answered).length;
+  document.getElementById('score-display').textContent = `${score}/${n}`;
+}
+
+function fin() {
+  showHud(`Final Score: ${score}/5`);
+  setTimeout(()=>showHud(score===5?'Don Corleone would be proud.':score>=3?'You know the family... mostly.':'Go watch the movie again.'),3500);
+}
+
+function showHud(t) {
+  const h = document.getElementById('hud');
+  h.textContent = t; h.classList.add('show');
+  setTimeout(()=>h.classList.remove('show'),4500);
+}
+
+// ============================================================
+// AUDIO — suspenseful score + scream — CRANKED TO MAX
+// ============================================================
+let audioCtx;
+let masterGain;
+
+function playAmb() {
+  try {
+    audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = 3.0;
+    masterGain.connect(audioCtx.destination);
+
+    // Use a compressor so we can push gains hard without clipping too badly
+    const comp = audioCtx.createDynamicsCompressor();
+    comp.threshold.value = -10;
+    comp.knee.value = 5;
+    comp.ratio.value = 4;
+    comp.attack.value = 0.003;
+    comp.release.value = 0.15;
+    comp.connect(masterGain);
+
+    // ---- LAYER 1: Deep ominous drone ----
+    const drone1 = audioCtx.createOscillator();
+    drone1.type = 'sine'; drone1.frequency.value = 38;
+    const d1g = audioCtx.createGain(); d1g.gain.value = 0.5;
+    const d1lfo = audioCtx.createOscillator(); d1lfo.frequency.value = 0.08;
+    const d1lg = audioCtx.createGain(); d1lg.gain.value = 5;
+    d1lfo.connect(d1lg); d1lg.connect(drone1.frequency);
+    drone1.connect(d1g); d1g.connect(comp);
+    drone1.start(); d1lfo.start();
+
+    // ---- LAYER 1b: Second drone an octave up ----
+    const drone2 = audioCtx.createOscillator();
+    drone2.type = 'sine'; drone2.frequency.value = 76;
+    const d2g = audioCtx.createGain(); d2g.gain.value = 0.3;
+    drone2.connect(d2g); d2g.connect(comp);
+    drone2.start();
+
+    // ---- LAYER 2: Dark pad (sawtooth filtered) ----
+    const pad = audioCtx.createOscillator();
+    pad.type = 'sawtooth'; pad.frequency.value = 55;
+    const padFilter = audioCtx.createBiquadFilter();
+    padFilter.type = 'lowpass'; padFilter.frequency.value = 120;
+    const padLfo = audioCtx.createOscillator(); padLfo.frequency.value = 0.05;
+    const padLfoG = audioCtx.createGain(); padLfoG.gain.value = 40;
+    padLfo.connect(padLfoG); padLfoG.connect(padFilter.frequency);
+    const padG = audioCtx.createGain(); padG.gain.value = 0.25;
+    pad.connect(padFilter); padFilter.connect(padG); padG.connect(comp);
+    pad.start(); padLfo.start();
+
+    // ---- LAYER 3: Dissonant tritone ----
+    const dis = audioCtx.createOscillator();
+    dis.type = 'sine'; dis.frequency.value = 62;
+    const disG = audioCtx.createGain(); disG.gain.value = 0.2;
+    const disLfo = audioCtx.createOscillator(); disLfo.frequency.value = 0.03;
+    const disLfoG = audioCtx.createGain(); disLfoG.gain.value = 3;
+    disLfo.connect(disLfoG); disLfoG.connect(dis.frequency);
+    dis.connect(disG); disG.connect(comp);
+    dis.start(); disLfo.start();
+
+    // ---- LAYER 3b: Higher dissonant tone ----
+    const dis2 = audioCtx.createOscillator();
+    dis2.type = 'triangle'; dis2.frequency.value = 93;
+    const dis2G = audioCtx.createGain(); dis2G.gain.value = 0.15;
+    const dis2Lfo = audioCtx.createOscillator(); dis2Lfo.frequency.value = 0.07;
+    const dis2LfoG = audioCtx.createGain(); dis2LfoG.gain.value = 4;
+    dis2Lfo.connect(dis2LfoG); dis2LfoG.connect(dis2.frequency);
+    dis2.connect(dis2G); dis2G.connect(comp);
+    dis2.start(); dis2Lfo.start();
+
+    // ---- LAYER 4: Sub-bass heartbeat ----
+    function heartbeat() {
+      const now = audioCtx.currentTime;
+      const hb1 = audioCtx.createOscillator(); hb1.type = 'sine'; hb1.frequency.value = 30;
+      const hb1g = audioCtx.createGain();
+      hb1g.gain.setValueAtTime(0, now);
+      hb1g.gain.linearRampToValueAtTime(0.8, now + 0.04);
+      hb1g.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+      hb1.connect(hb1g); hb1g.connect(comp);
+      hb1.start(now); hb1.stop(now + 0.35);
+      const hb2 = audioCtx.createOscillator(); hb2.type = 'sine'; hb2.frequency.value = 32;
+      const hb2g = audioCtx.createGain();
+      hb2g.gain.setValueAtTime(0, now + 0.35);
+      hb2g.gain.linearRampToValueAtTime(0.5, now + 0.38);
+      hb2g.gain.exponentialRampToValueAtTime(0.01, now + 0.6);
+      hb2.connect(hb2g); hb2g.connect(comp);
+      hb2.start(now + 0.35); hb2.stop(now + 0.65);
+    }
+    setInterval(heartbeat, 2200);
+
+    // ---- LAYER 5: Random creaks & groans (LOUD) ----
+    setInterval(() => {
+      if (Math.random() > 0.35) {
+        const now = audioCtx.currentTime;
+        const co = audioCtx.createOscillator();
+        co.type = Math.random() > 0.5 ? 'sine' : 'triangle';
+        co.frequency.setValueAtTime(150 + Math.random() * 400, now);
+        co.frequency.exponentialRampToValueAtTime(80 + Math.random() * 100, now + 0.4);
+        const cg = audioCtx.createGain();
+        cg.gain.setValueAtTime(0, now);
+        cg.gain.linearRampToValueAtTime(0.2, now + 0.04);
+        cg.gain.exponentialRampToValueAtTime(0.005, now + 0.6);
+        co.connect(cg); cg.connect(comp);
+        co.start(now); co.stop(now + 0.65);
+      }
+    }, 3000);
+
+    // ---- LAYER 6: Tension risers ----
+    setInterval(() => {
+      if (Math.random() > 0.5) {
+        const now = audioCtx.currentTime;
+        const riser = audioCtx.createOscillator();
+        riser.type = 'sine';
+        riser.frequency.setValueAtTime(60, now);
+        riser.frequency.linearRampToValueAtTime(200 + Math.random() * 300, now + 3);
+        const rg = audioCtx.createGain();
+        rg.gain.setValueAtTime(0, now);
+        rg.gain.linearRampToValueAtTime(0.15, now + 1.5);
+        rg.gain.linearRampToValueAtTime(0, now + 3);
+        const rf = audioCtx.createBiquadFilter();
+        rf.type = 'bandpass'; rf.frequency.value = 150; rf.Q.value = 2;
+        riser.connect(rf); rf.connect(rg); rg.connect(comp);
+        riser.start(now); riser.stop(now + 3.2);
+      }
+    }, 6000);
+
+    // ---- LAYER 7: Constant eerie whine ----
+    const whine = audioCtx.createOscillator();
+    whine.type = 'sine'; whine.frequency.value = 3200;
+    const whineG = audioCtx.createGain(); whineG.gain.value = 0.04;
+    const whineLfo = audioCtx.createOscillator(); whineLfo.frequency.value = 0.2;
+    const whineLfoG = audioCtx.createGain(); whineLfoG.gain.value = 0.03;
+    whineLfo.connect(whineLfoG); whineLfoG.connect(whineG.gain);
+    whine.connect(whineG); whineG.connect(comp);
+    whine.start(); whineLfo.start();
+
+    // ---- LAYER 8: Filtered noise floor (hiss/wind) ----
+    const noiseBufLen = audioCtx.sampleRate * 4;
+    const windBuf = audioCtx.createBuffer(1, noiseBufLen, audioCtx.sampleRate);
+    const windData = windBuf.getChannelData(0);
+    for (let i = 0; i < noiseBufLen; i++) windData[i] = (Math.random() * 2 - 1);
+    const wind = audioCtx.createBufferSource();
+    wind.buffer = windBuf; wind.loop = true;
+    const windF = audioCtx.createBiquadFilter();
+    windF.type = 'bandpass'; windF.frequency.value = 400; windF.Q.value = 0.5;
+    const windG = audioCtx.createGain(); windG.gain.value = 0.12;
+    const windLfo = audioCtx.createOscillator(); windLfo.frequency.value = 0.1;
+    const windLfoG = audioCtx.createGain(); windLfoG.gain.value = 0.06;
+    windLfo.connect(windLfoG); windLfoG.connect(windG.gain);
+    wind.connect(windF); windF.connect(windG); windG.connect(comp);
+    wind.start(); windLfo.start();
+
+  } catch(e) { console.warn('Audio failed', e); }
+}
+
+// ---- SCREAM — MP3 from URL, preloaded for instant playback ----
+let screamBuffer = null;
+const SCREAM_URL = 'https://www.myinstants.com/media/sounds/granny_bed_jumpscare_sound_effectmp3converter.mp3';
+
+function preloadScream() {
+  if (!audioCtx) return;
+  fetch(SCREAM_URL)
+    .then(r => r.arrayBuffer())
+    .then(buf => audioCtx.decodeAudioData(buf))
+    .then(decoded => { screamBuffer = decoded; console.log('Scream loaded'); })
+    .catch(e => console.warn('Scream preload failed, will use fallback', e));
+}
+
+function playScream() {
+  if (!audioCtx) return;
+  const now = audioCtx.currentTime;
+
+  if (screamBuffer) {
+    // Play the MP3 at MAXIMUM volume straight to output
+    const src = audioCtx.createBufferSource();
+    src.buffer = screamBuffer;
+    
+    // Gain node cranked to max
+    const screamGain = audioCtx.createGain();
+    screamGain.gain.value = 3.0;
+    
+    src.connect(screamGain);
+    screamGain.connect(audioCtx.destination);
+    src.start(now);
+    
+    // Sub-bass impact layered on top for chest punch
+    const impact = audioCtx.createOscillator(); impact.type = 'sine';
+    impact.frequency.setValueAtTime(80, now);
+    impact.frequency.exponentialRampToValueAtTime(18, now + 0.5);
+    const ig = audioCtx.createGain();
+    ig.gain.setValueAtTime(1.0, now);
+    ig.gain.exponentialRampToValueAtTime(0.01, now + 0.7);
+    impact.connect(ig); ig.connect(audioCtx.destination);
+    impact.start(now); impact.stop(now + 0.8);
+  } else {
+    // Fallback synth scream if MP3 didn't load
+    const screamGain = audioCtx.createGain();
+    screamGain.gain.setValueAtTime(0, now);
+    screamGain.gain.linearRampToValueAtTime(1.0, now + 0.01);
+    screamGain.gain.setValueAtTime(1.0, now + 0.5);
+    screamGain.gain.exponentialRampToValueAtTime(0.01, now + 1.5);
+    screamGain.connect(audioCtx.destination);
+
+    const s1 = audioCtx.createOscillator(); s1.type = 'sawtooth';
+    s1.frequency.setValueAtTime(800, now);
+    s1.frequency.linearRampToValueAtTime(1400, now + 0.08);
+    s1.frequency.linearRampToValueAtTime(600, now + 1.0);
+    s1.connect(screamGain); s1.start(now); s1.stop(now + 1.5);
+
+    const s2 = audioCtx.createOscillator(); s2.type = 'square';
+    s2.frequency.setValueAtTime(400, now);
+    s2.frequency.linearRampToValueAtTime(750, now + 0.06);
+    s2.frequency.exponentialRampToValueAtTime(300, now + 1.2);
+    const s2g = audioCtx.createGain(); s2g.gain.value = 0.7;
+    s2.connect(s2g); s2g.connect(screamGain); s2.start(now); s2.stop(now + 1.4);
+
+    const bufSize = audioCtx.sampleRate * 1.5;
+    const noiseBuf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+    const noiseData = noiseBuf.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) noiseData[i] = (Math.random() * 2 - 1);
+    const noise = audioCtx.createBufferSource(); noise.buffer = noiseBuf;
+    const nf = audioCtx.createBiquadFilter(); nf.type = 'highpass'; nf.frequency.value = 1000;
+    const ng = audioCtx.createGain(); ng.gain.value = 0.5;
+    noise.connect(nf); nf.connect(ng); ng.connect(screamGain);
+    noise.start(now); noise.stop(now + 1.5);
+
+    const impact = audioCtx.createOscillator(); impact.type = 'sine';
+    impact.frequency.setValueAtTime(80, now);
+    impact.frequency.exponentialRampToValueAtTime(18, now + 0.5);
+    const ig = audioCtx.createGain();
+    ig.gain.setValueAtTime(1.0, now);
+    ig.gain.exponentialRampToValueAtTime(0.01, now + 0.7);
+    impact.connect(ig); ig.connect(audioCtx.destination);
+    impact.start(now); impact.stop(now + 0.8);
+  }
+}
+
+// ============================================================
+// JUMPSCARE SYSTEM
+// ============================================================
+let jumpscared = false;
+const R5_TRIGGER_Z = -33.8; // just past the door threshold into room 5
+
+function triggerJumpscare() {
+  if (jumpscared) return;
+  jumpscared = true;
+  
+  playScream();
+  
+  const js = document.getElementById('jumpscare');
+  js.classList.add('active', 'flash');
+  
+  // Draw terrifying face on canvas
+  const cv = document.createElement('canvas');
+  cv.width = 800; cv.height = 800;
+  const ctx = cv.getContext('2d');
+  
+  // Black bg
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, 800, 800);
+  
+  // Ghostly face shape
+  const fg = ctx.createRadialGradient(400, 380, 50, 400, 380, 350);
+  fg.addColorStop(0, 'rgba(180, 170, 155, 0.25)');
+  fg.addColorStop(0.5, 'rgba(80, 70, 60, 0.15)');
+  fg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = fg;
+  ctx.beginPath();
+  ctx.ellipse(400, 380, 250, 320, 0, 0, Math.PI * 2);
+  ctx.fill();
+  
+  // Dark hollow eyes
+  function drawEye(x, y) {
+    // Black socket
+    ctx.fillStyle = '#000';
+    ctx.beginPath();
+    ctx.ellipse(x, y, 55, 65, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Deep red glow inside
+    const eg = ctx.createRadialGradient(x, y + 5, 5, x, y, 45);
+    eg.addColorStop(0, 'rgba(180, 0, 0, 0.9)');
+    eg.addColorStop(0.4, 'rgba(100, 0, 0, 0.5)');
+    eg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = eg;
+    ctx.beginPath();
+    ctx.ellipse(x, y + 5, 40, 45, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Pinpoint white pupil
+    ctx.fillStyle = 'rgba(255, 200, 200, 0.8)';
+    ctx.beginPath();
+    ctx.arc(x + (Math.random()-0.5)*10, y + 5, 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  drawEye(310, 320);
+  drawEye(490, 320);
+  
+  // Screaming mouth
+  ctx.fillStyle = '#000';
+  ctx.beginPath();
+  ctx.ellipse(400, 520, 100, 120, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // Red throat
+  const mg = ctx.createRadialGradient(400, 540, 10, 400, 520, 80);
+  mg.addColorStop(0, 'rgba(100, 0, 0, 0.7)');
+  mg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = mg;
+  ctx.beginPath();
+  ctx.ellipse(400, 540, 60, 70, 0, 0, Math.PI * 2);
+  ctx.fill();
+  
+  // Teeth (jagged)
+  ctx.fillStyle = 'rgba(200, 190, 170, 0.8)';
+  for (let i = 0; i < 8; i++) {
+    const tx = 330 + i * 20;
+    // Top teeth
+    ctx.beginPath();
+    ctx.moveTo(tx, 440);
+    ctx.lineTo(tx + 10, 470 + Math.random() * 15);
+    ctx.lineTo(tx + 20, 440);
+    ctx.fill();
+    // Bottom teeth
+    ctx.beginPath();
+    ctx.moveTo(tx, 600);
+    ctx.lineTo(tx + 10, 575 - Math.random() * 15);
+    ctx.lineTo(tx + 20, 600);
+    ctx.fill();
+  }
+  
+  // Blood dripping from eyes and mouth
+  ctx.fillStyle = 'rgba(120, 0, 0, 0.6)';
+  for (let i = 0; i < 20; i++) {
+    const bx = 250 + Math.random() * 300;
+    const by = 350 + Math.random() * 200;
+    const bh = 50 + Math.random() * 150;
+    const dg = ctx.createLinearGradient(bx, by, bx, by + bh);
+    dg.addColorStop(0, `rgba(${100+Math.random()*40}, 0, 0, 0.5)`);
+    dg.addColorStop(1, 'rgba(40, 0, 0, 0)');
+    ctx.fillStyle = dg;
+    ctx.fillRect(bx, by, 2 + Math.random() * 3, bh);
+  }
+  
+  // Cracks/veins on face
+  ctx.strokeStyle = 'rgba(60, 30, 30, 0.4)';
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 15; i++) {
+    ctx.beginPath();
+    let vx = 300 + Math.random() * 200;
+    let vy = 250 + Math.random() * 300;
+    ctx.moveTo(vx, vy);
+    for (let j = 0; j < 5; j++) {
+      vx += (Math.random() - 0.5) * 40;
+      vy += Math.random() * 30;
+      ctx.lineTo(vx, vy);
+    }
+    ctx.stroke();
+  }
+  
+  js.appendChild(cv);
+  
+  // Shake effect
+  let shakeCount = 0;
+  const shakeInterval = setInterval(() => {
+    cv.style.transform = `translate(${(Math.random()-0.5)*30}px, ${(Math.random()-0.5)*30}px) scale(${1 + Math.random()*0.1})`;
+    shakeCount++;
+    if (shakeCount > 20) {
+      clearInterval(shakeInterval);
+      cv.style.transform = '';
+    }
+  }, 50);
+  
+  // Dismiss after 2.5s (matches Granny scream audio)
+  setTimeout(() => {
+    js.classList.remove('flash');
+    js.style.transition = 'opacity 0.8s';
+    js.style.opacity = '0';
+    setTimeout(() => {
+      js.classList.remove('active');
+      js.style.opacity = '';
+      js.style.transition = '';
+      js.innerHTML = '';
+    }, 800);
+  }, 2500);
+}
+
+// ============================================================
+// GAME LOOP
+// ============================================================
+const clock = new THREE.Clock();
+
+function loop() {
+  requestAnimationFrame(loop);
+  if (!started) { renderer.render(scene, camera); return; }
+  const dt = Math.min(clock.getDelta(), 0.05);
+
+  // Desktop keys override joystick
+  if (locked) {
+    mf = 0; ms = 0;
+    if (keys['KeyW']||keys['ArrowUp']) mf = 1;
+    if (keys['KeyS']||keys['ArrowDown']) mf = -1;
+    if (keys['KeyA']||keys['ArrowLeft']) ms = -1;
+    if (keys['KeyD']||keys['ArrowRight']) ms = 1;
+  }
+
+  // MOVEMENT
+  if (!modal && (Math.abs(mf) > 0.05 || Math.abs(ms) > 0.05)) {
+    // Forward vector from yaw
+    const fx = -Math.sin(yaw);
+    const fz = -Math.cos(yaw);
+    // Right vector (perpendicular)
+    const rx = Math.cos(yaw);
+    const rz = -Math.sin(yaw);
+
+    let dx = (fx * mf + rx * ms) * SPD * dt;
+    let dz = (fz * mf + rz * ms) * SPD * dt;
+
+    // Cap diagonal
+    const m = Math.sqrt(dx*dx + dz*dz);
+    const cap = SPD * dt;
+    if (m > cap) { dx = dx/m*cap; dz = dz/m*cap; }
+
+    // Slide collision: try each axis separately
+    const px = camera.position.x;
+    const pz = camera.position.z;
+
+    if (!isBlocked(px + dx, pz)) camera.position.x += dx;
+    if (!isBlocked(camera.position.x, pz + dz)) camera.position.z += dz;
+  }
+
+  // Camera rotation
+  camera.rotation.order = 'YXZ';
+  camera.rotation.y = yaw;
+  camera.rotation.x = pitch;
+
+  // Head bob
+  const mv = Math.abs(mf) > 0.1 || Math.abs(ms) > 0.1;
+  camera.position.y = 1.6 + Math.sin(clock.elapsedTime * (mv?7:1.5)) * (mv?0.03:0.006);
+
+  // Flicker
+  const t = clock.elapsedTime;
+  hLights.forEach(h => {
+    h.l.intensity = h.base * (Math.sin(t*3.2+h.ph*10)*0.5+0.5) * (Math.random()>0.96?0:1);
+  });
+  flash.intensity = 3.5 + Math.sin(t*2.5)*0.15 + (Math.random()>0.97?-0.4:0);
+
+  // Dust
+  const dp = dGeo.attributes.position;
+  for(let i=0;i<DN;i++){dp.array[i*3+1]+=Math.sin(t+i)*0.0003;if(dp.array[i*3+1]>WALL_H)dp.array[i*3+1]=0.1;}
+  dp.needsUpdate = true;
+
+  // Interact prompt
+  let near = false;
+  for (const s of qSpots) { if(!s.answered && camera.position.distanceTo(s.pos)<4){near=true;break;} }
+  document.getElementById('interact-prompt').classList.toggle('show', near && !modal);
+
+  // JUMPSCARE — triggers when crossing into room 5
+  if (!jumpscared && camera.position.z < R5_TRIGGER_Z) {
+    triggerJumpscare();
+  }
+
+  renderer.render(scene, camera);
+}
+loop();
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>
