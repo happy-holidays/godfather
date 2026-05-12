@@ -868,7 +868,7 @@ function playAmb() {
   try {
     audioCtx = new (window.AudioContext||window.webkitAudioContext)();
     masterGain = audioCtx.createGain();
-    masterGain.gain.value = 3.0;
+    masterGain.gain.value = 0.15;
     masterGain.connect(audioCtx.destination);
 
     // Use a compressor so we can push gains hard without clipping too badly
@@ -883,7 +883,7 @@ function playAmb() {
     // ---- LAYER 1: Deep ominous drone ----
     const drone1 = audioCtx.createOscillator();
     drone1.type = 'sine'; drone1.frequency.value = 38;
-    const d1g = audioCtx.createGain(); d1g.gain.value = 0.5;
+    const d1g = audioCtx.createGain(); d1g.gain.value = 0.08;
     const d1lfo = audioCtx.createOscillator(); d1lfo.frequency.value = 0.08;
     const d1lg = audioCtx.createGain(); d1lg.gain.value = 5;
     d1lfo.connect(d1lg); d1lg.connect(drone1.frequency);
@@ -893,7 +893,7 @@ function playAmb() {
     // ---- LAYER 1b: Second drone an octave up ----
     const drone2 = audioCtx.createOscillator();
     drone2.type = 'sine'; drone2.frequency.value = 76;
-    const d2g = audioCtx.createGain(); d2g.gain.value = 0.3;
+    const d2g = audioCtx.createGain(); d2g.gain.value = 0.04;
     drone2.connect(d2g); d2g.connect(comp);
     drone2.start();
 
@@ -905,14 +905,14 @@ function playAmb() {
     const padLfo = audioCtx.createOscillator(); padLfo.frequency.value = 0.05;
     const padLfoG = audioCtx.createGain(); padLfoG.gain.value = 40;
     padLfo.connect(padLfoG); padLfoG.connect(padFilter.frequency);
-    const padG = audioCtx.createGain(); padG.gain.value = 0.25;
+    const padG = audioCtx.createGain(); padG.gain.value = 0.03;
     pad.connect(padFilter); padFilter.connect(padG); padG.connect(comp);
     pad.start(); padLfo.start();
 
     // ---- LAYER 3: Dissonant tritone ----
     const dis = audioCtx.createOscillator();
     dis.type = 'sine'; dis.frequency.value = 62;
-    const disG = audioCtx.createGain(); disG.gain.value = 0.2;
+    const disG = audioCtx.createGain(); disG.gain.value = 0.025;
     const disLfo = audioCtx.createOscillator(); disLfo.frequency.value = 0.03;
     const disLfoG = audioCtx.createGain(); disLfoG.gain.value = 3;
     disLfo.connect(disLfoG); disLfoG.connect(dis.frequency);
@@ -922,7 +922,7 @@ function playAmb() {
     // ---- LAYER 3b: Higher dissonant tone ----
     const dis2 = audioCtx.createOscillator();
     dis2.type = 'triangle'; dis2.frequency.value = 93;
-    const dis2G = audioCtx.createGain(); dis2G.gain.value = 0.15;
+    const dis2G = audioCtx.createGain(); dis2G.gain.value = 0.02;
     const dis2Lfo = audioCtx.createOscillator(); dis2Lfo.frequency.value = 0.07;
     const dis2LfoG = audioCtx.createGain(); dis2LfoG.gain.value = 4;
     dis2Lfo.connect(dis2LfoG); dis2LfoG.connect(dis2.frequency);
@@ -935,14 +935,14 @@ function playAmb() {
       const hb1 = audioCtx.createOscillator(); hb1.type = 'sine'; hb1.frequency.value = 30;
       const hb1g = audioCtx.createGain();
       hb1g.gain.setValueAtTime(0, now);
-      hb1g.gain.linearRampToValueAtTime(0.8, now + 0.04);
+      hb1g.gain.linearRampToValueAtTime(0.06, now + 0.04);
       hb1g.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
       hb1.connect(hb1g); hb1g.connect(comp);
       hb1.start(now); hb1.stop(now + 0.35);
       const hb2 = audioCtx.createOscillator(); hb2.type = 'sine'; hb2.frequency.value = 32;
       const hb2g = audioCtx.createGain();
       hb2g.gain.setValueAtTime(0, now + 0.35);
-      hb2g.gain.linearRampToValueAtTime(0.5, now + 0.38);
+      hb2g.gain.linearRampToValueAtTime(0.04, now + 0.38);
       hb2g.gain.exponentialRampToValueAtTime(0.01, now + 0.6);
       hb2.connect(hb2g); hb2g.connect(comp);
       hb2.start(now + 0.35); hb2.stop(now + 0.65);
@@ -959,7 +959,7 @@ function playAmb() {
         co.frequency.exponentialRampToValueAtTime(80 + Math.random() * 100, now + 0.4);
         const cg = audioCtx.createGain();
         cg.gain.setValueAtTime(0, now);
-        cg.gain.linearRampToValueAtTime(0.2, now + 0.04);
+        cg.gain.linearRampToValueAtTime(0.02, now + 0.04);
         cg.gain.exponentialRampToValueAtTime(0.005, now + 0.6);
         co.connect(cg); cg.connect(comp);
         co.start(now); co.stop(now + 0.65);
@@ -976,7 +976,7 @@ function playAmb() {
         riser.frequency.linearRampToValueAtTime(200 + Math.random() * 300, now + 3);
         const rg = audioCtx.createGain();
         rg.gain.setValueAtTime(0, now);
-        rg.gain.linearRampToValueAtTime(0.15, now + 1.5);
+        rg.gain.linearRampToValueAtTime(0.015, now + 1.5);
         rg.gain.linearRampToValueAtTime(0, now + 3);
         const rf = audioCtx.createBiquadFilter();
         rf.type = 'bandpass'; rf.frequency.value = 150; rf.Q.value = 2;
@@ -988,7 +988,7 @@ function playAmb() {
     // ---- LAYER 7: Constant eerie whine ----
     const whine = audioCtx.createOscillator();
     whine.type = 'sine'; whine.frequency.value = 3200;
-    const whineG = audioCtx.createGain(); whineG.gain.value = 0.04;
+    const whineG = audioCtx.createGain(); whineG.gain.value = 0.006;
     const whineLfo = audioCtx.createOscillator(); whineLfo.frequency.value = 0.2;
     const whineLfoG = audioCtx.createGain(); whineLfoG.gain.value = 0.03;
     whineLfo.connect(whineLfoG); whineLfoG.connect(whineG.gain);
@@ -1004,7 +1004,7 @@ function playAmb() {
     wind.buffer = windBuf; wind.loop = true;
     const windF = audioCtx.createBiquadFilter();
     windF.type = 'bandpass'; windF.frequency.value = 400; windF.Q.value = 0.5;
-    const windG = audioCtx.createGain(); windG.gain.value = 0.12;
+    const windG = audioCtx.createGain(); windG.gain.value = 0.015;
     const windLfo = audioCtx.createOscillator(); windLfo.frequency.value = 0.1;
     const windLfoG = audioCtx.createGain(); windLfoG.gain.value = 0.06;
     windLfo.connect(windLfoG); windLfoG.connect(windG.gain);
@@ -1016,7 +1016,7 @@ function playAmb() {
 
 // ---- SCREAM — MP3 from URL, preloaded for instant playback ----
 let screamBuffer = null;
-const SCREAM_URL = 'https://www.myinstants.com/media/sounds/granny_bed_jumpscare_sound_effectmp3converter.mp3';
+const SCREAM_URL = 'jumpscare.mp3';
 
 function preloadScream() {
   if (!audioCtx) return;
